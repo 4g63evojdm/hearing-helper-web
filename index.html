@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b6b57">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
+<title>聽清楚：手機輔聽測試</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10201d);--ink:light-dark(#10201d,#f3f7f5);--main:#0b6b57;--stop:#b3261e;--soft:light-dark(#e4f0ec,#1d3530)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:20px 16px 40px;background:var(--bg);color:var(--ink);font:20px/1.5 system-ui,"Noto Sans TC",sans-serif}
+h1{font-size:30px;margin:0 0 4px}
+p{margin:0 0 14px}
+button,select{font:inherit;color:inherit;border:0;border-radius:14px;min-height:56px;background:var(--soft)}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid #e0a100;outline-offset:2px}
+#go{width:100%;min-height:150px;font-size:36px;font-weight:700;background:var(--main);color:#fff}
+#go.on{background:var(--stop)}
+#msg{min-height:60px;margin:14px 0;font-weight:600}
+#bar{height:18px;border-radius:9px;background:var(--soft);overflow:hidden}
+#lv{height:100%;width:0;background:var(--main)}
+.vol{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:10px;align-items:center;margin:18px 0;text-align:center}
+.vol button{font-size:30px;font-weight:700;min-height:84px}
+#vt{font-size:20px;font-weight:700}
+.ears{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px;text-align:center}
+.ears section{display:grid;gap:8px}.ears h2{font-size:24px;margin:0}
+.ears button{font-size:34px;font-weight:700;min-height:72px}.ears .t{font-size:18px;min-height:56px}
+#lt,#rt{font-size:30px;font-weight:700}
+label{display:block;margin:14px 0 4px}
+select{width:100%;padding:0 12px}
+input[type=range]{width:100%;height:44px;accent-color:var(--main)}
+.ck{display:flex;gap:12px;align-items:center;min-height:52px}
+.ck input{width:28px;height:28px;accent-color:var(--main)}
+.pre{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.pre button.on{background:var(--main);color:#fff}
+.band{display:grid;grid-template-columns:5.2em 1fr 2.4em;gap:8px;align-items:center;font-size:18px}
+.band label{margin:0;line-height:1.25}.band output{text-align:right;font-weight:700}
+#inst{width:100%;margin-top:18px;background:var(--main);color:#fff;font-weight:700}#inst[hidden]{display:none}#off{font-size:17px;margin:14px 0 0}
+#bye{width:100%;margin-top:18px;min-height:64px;font-weight:700;background:none;border:3px solid var(--stop)}
+#end{position:fixed;inset:0;background:var(--bg);padding:30vh 24px 0;text-align:center}
+#end[hidden]{display:none}#end button{padding:0 32px;margin-top:20px}
+summary{min-height:52px;padding:10px 0;font-weight:700;cursor:pointer}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:17px}dd{margin:0;overflow-wrap:anywhere}
+small{font-size:16px;display:block;margin-top:20px}
+</style>
+</head>
+<body>
+<h1>聽清楚</h1>
+<p>先戴好耳機，再按開始。</p>
+<button id="go">開始收聽</button>
+<div id="msg" role="status">尚未開始</div>
+<div id="bar" aria-hidden="true"><div id="lv"></div></div>
+<div class="vol">
+  <button id="dn" aria-label="小聲一點">小聲</button><div id="vt">兩耳一起</div><button id="up" aria-label="大聲一點">大聲</button>
+</div>
+<div class="ears">
+  <section><h2>左耳</h2><button id="lu" aria-label="左耳大聲一點">＋</button><div id="lt" aria-live="polite"></div><button id="ld" aria-label="左耳小聲一點">－</button><button id="lb" class="t">測試左耳</button></section>
+  <section><h2>右耳</h2><button id="ru" aria-label="右耳大聲一點">＋</button><div id="rt" aria-live="polite"></div><button id="rd" aria-label="右耳小聲一點">－</button><button id="rb" class="t">測試右耳</button></section>
+</div>
+<details id="eqbox">
+  <summary>調整音色（高低音）</summary>
+  <div class="pre" id="pre"></div>
+  <div id="eq"></div>
+</details>
+<details>
+  <summary>設定（家人調整用）</summary>
+  <label for="mic">收音麥克風</label>
+  <select id="mic"><option value="auto">自動（由手機決定）</option></select>
+  <label for="out" id="outl">播放裝置</label>
+  <select id="out"><option value="">自動（由手機決定）</option></select>
+  <label class="ck"><input id="ns" type="checkbox">降低背景噪音</label>
+  <dl><dt>實際收音</dt><dd id="dm">－</dd><dt>估計延遲</dt><dd id="dl">－</dd></dl>
+</details>
+<button id="inst" hidden>安裝到手機主畫面</button>
+<p id="off" role="status"></p>
+<button id="bye">離開程式</button>
+<small>輔聽實驗工具，不是醫療用助聽器。第一次使用先把手機音量調低，再慢慢加大。</small>
+<div id="end" hidden><h1>已離開</h1><p>麥克風已關閉，可以關掉這個分頁了。</p><button id="back">重新開啟</button></div>
+<script>
+{
+const $ = i => document.getElementById(i);
+// ===== 設定區 =====
+const MAX_LV = 9;       // 最大音量格數 (0 = 該耳關閉，1 = 不放大)
+const STEP_DB = 3;      // 每一格的變化量 (dB)
+const EQ_MAX = 12;      // 每個頻段最多增減 (dB)
+const BANDS = [[250, '低音'], [500, '中低音'], [1000, '中音'], [2000, '人聲'], [4000, '子音'], [8000, '高音']]; // [頻率 Hz, 名稱]
+const PRESETS = {'原音': [0, 0, 0, 0, 0, 0], '人聲清楚': [-3, 0, 2, 6, 5, 0], '高音加強': [-3, 0, 3, 6, 9, 6], '減少轟轟聲': [-12, -6, 0, 3, 3, 0]};
+const TEST_VOL = 0.08;  // 測試音音量 (0~1)
+const CEILING = 0.5;    // 輸出上限 (0~1)，防止突然巨響
+const HOWL_CHECK = 1;   // 嘯叫偵測：1 開 / 0 關
+// ==================
+const KEY = 'hearing-helper';
+let cfg = {l: 3, r: 3, eq: [...PRESETS['人聲清楚']], ns: false, mic: 'auto', out: ''};
+try { cfg = {...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
+if (!Array.isArray(cfg.eq) || cfg.eq.length !== BANDS.length || cfg.eq.some(v => !(Math.abs(v) <= EQ_MAX))) cfg.eq = [...PRESETS['人聲清楚']];
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
+
+let ctx, stream, gain, earL, earR, beepCtx, eqs, ana, timer, lock, job = 0;
+let hits = 0, lastBin = -9, known = '';
+// 直接開檔案 (content:// 或 file://) 時，瀏覽器一律擋麥克風
+const LOCAL = !/^https?:$/.test(location.protocol);
+const LOCAL_MSG = '這是直接開啟的檔案，瀏覽器會擋下麥克風，改權限也沒有用。請把檔案放到 HTTPS 網址後再開啟。';
+const say = t => { $('msg').textContent = t; };
+const show = () => { $('lt').textContent = cfg.l || '關'; $('rt').textContent = cfg.r || '關'; };
+// 共用放大量取較大聲的那一耳，較小聲的那一耳在壓縮之後才衰減，左右差距才不會被壓縮吃掉
+const amp = lv => lv ? 10 ** ((lv - 1) * STEP_DB / 20) : 0;
+const master = () => amp(Math.max(cfg.l, cfg.r));
+const ear = lv => master() ? amp(lv) / master() : 0;
+
+function stop(text = '已停止') {
+  job++;
+  clearInterval(timer);
+  stream?.getTracks().forEach(t => { t.onended = null; t.stop(); });
+  if (ctx) { ctx.onstatechange = null; ctx.close().catch(() => {}); }
+  lock?.release().catch(() => {});
+  ctx = stream = gain = earL = earR = eqs = ana = lock = null;
+  $('lv').style.width = 0;
+  $('go').className = ''; $('go').textContent = '開始收聽';
+  $('dm').textContent = $('dl').textContent = '－';
+  say(text);
+}
+
+function fill(sel, list, val, first, word) {
+  sel.replaceChildren(new Option('自動（由手機決定）', first));
+  list.filter(d => d.deviceId && d.deviceId !== 'default')
+      .forEach((d, i) => sel.add(new Option(d.label || word + (i + 1), d.deviceId)));
+  sel.value = val;
+  if (sel.selectedIndex < 0) sel.value = first;
+}
+async function devices() {
+  const all = await navigator.mediaDevices.enumerateDevices();
+  fill($('mic'), all.filter(d => d.kind === 'audioinput'), cfg.mic, 'auto', '麥克風 ');
+  fill($('out'), all.filter(d => d.kind === 'audiooutput'), cfg.out, '', '播放裝置 ');
+  return all.map(d => d.kind + d.deviceId).sort().join();
+}
+
+async function start() {
+  if (LOCAL) return say(LOCAL_MSG);
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia)
+    return say('無法使用麥克風：請用 HTTPS 網址，並以 Chrome 或 Safari 開啟。');
+  const me = ++job;
+  $('go').className = 'on'; $('go').textContent = '停止';
+  say('正在開啟麥克風…');
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'play-and-record';
+  } catch {}
+  const ac = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'});
+  ctx = ac;
+  ac.resume().catch(() => {});
+  const audio = {echoCancellation: false, autoGainControl: false, noiseSuppression: cfg.ns, channelCount: 1};
+  let note = '';
+  try {
+    let s;
+    try {
+      s = await navigator.mediaDevices.getUserMedia({audio: cfg.mic === 'auto' ? audio : {...audio, deviceId: {exact: cfg.mic}}});
+    } catch (e) {
+      if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError' || cfg.mic === 'auto') throw e;
+      s = await navigator.mediaDevices.getUserMedia({audio});
+      note = '（找不到指定的麥克風，已改用自動）';
+    }
+    if (me !== job) { s.getTracks().forEach(t => t.stop()); return; }
+    stream = s;
+    if (cfg.out && ac.setSinkId) {
+      try { await ac.setSinkId(cfg.out); } catch { note += '（無法切換播放裝置，已改用自動）'; }
+      if (me !== job) return;
+    }
+    // 麥克風 → 去低頻 → 六段音色 → 放大 → 壓縮 → 硬上限 → 左右耳各自音量 → 耳機
+    const low = new BiquadFilterNode(ac, {type: 'highpass', frequency: 150});
+    eqs = BANDS.map(([hz], i) => new BiquadFilterNode(ac, {
+      type: i === 0 ? 'lowshelf' : i === BANDS.length - 1 ? 'highshelf' : 'peaking', frequency: hz, Q: 1.2, gain: cfg.eq[i]}));
+    gain = new GainNode(ac, {gain: 0});
+    const comp = new DynamicsCompressorNode(ac, {threshold: -24, knee: 12, ratio: 8, attack: .003, release: .2});
+    const cap = new WaveShaperNode(ac, {curve: Float32Array.from({length: 2049}, (_, i) => CEILING * Math.tanh((i / 1024 - 1) / CEILING))});
+    ana = new AnalyserNode(ac, {fftSize: 2048, smoothingTimeConstant: .3});
+    ac.createMediaStreamSource(s).connect(low);
+    eqs.reduce((a, n) => a.connect(n), low).connect(gain).connect(comp).connect(cap).connect(ana);
+    earL = new GainNode(ac, {gain: ear(cfg.l)}); earR = new GainNode(ac, {gain: ear(cfg.r)});
+    const both = new ChannelMergerNode(ac, {numberOfInputs: 2});
+    ana.connect(earL).connect(both, 0, 0); ana.connect(earR).connect(both, 0, 1);
+    both.connect(ac.destination);
+    gain.gain.setTargetAtTime(master(), ac.currentTime + .1, .25);
+
+    s.getAudioTracks()[0].onended = () => stop('麥克風已中斷，請重新按開始。');
+    ac.onstatechange = () => {
+      if (ctx === ac && ac.state !== 'running') say('聲音被手機暫停了，請停止後再重新開始。');
+    };
+    hits = 0; lastBin = -9;
+    timer = setInterval(tick, 100);
+    say('收聽中' + note);
+    $('dm').textContent = s.getAudioTracks()[0].label || '未提供名稱';
+    known = await devices();
+    wake();
+  } catch (e) {
+    if (me !== job) return;
+    stop(e.name === 'NotAllowedError' ? '麥克風權限被拒絕，請到瀏覽器設定允許麥克風。'
+       : e.name === 'NotReadableError' ? '麥克風正被其他程式使用，例如通話。'
+       : '無法開始：' + (e.message || e.name));
+  }
+}
+
+async function wake() {
+  const me = job;
+  try {
+    const w = await navigator.wakeLock?.request('screen');
+    if (me === job) lock = w; else w?.release();
+  } catch {}
+}
+
+function tick() {
+  if (!ana) return;
+  const t = new Float32Array(ana.fftSize), f = new Float32Array(ana.frequencyBinCount);
+  ana.getFloatTimeDomainData(t); ana.getFloatFrequencyData(f);
+  const rms = Math.sqrt(t.reduce((a, x) => a + x * x, 0) / t.length);
+  $('lv').style.width = Math.min(100, Math.max(0, (20 * Math.log10(rms + 1e-6) + 60) * 1.8)) + '%';
+  const ms = ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000;
+  $('dl').textContent = ms ? '約 ' + Math.round(ms) + ' 毫秒（不含收音端，實際會更長）' : '瀏覽器未提供';
+  if (!HOWL_CHECK) return;
+  // 同一個高頻單音持續約 1 秒又很大聲，視為嘯叫
+  const hz = ctx.sampleRate / ana.fftSize, a = Math.round(600 / hz), b = Math.min(f.length, Math.round(8000 / hz));
+  let p = a, sum = 0;
+  for (let i = a; i < b; i++) { if (f[i] > f[p]) p = i; sum += Math.max(f[i], -120); }
+  hits = f[p] > -35 && f[p] - sum / (b - a) > 35 && Math.abs(p - lastBin) < 3 ? hits + 1 : 0;
+  lastBin = p;
+  if (hits > 9) stop('偵測到嘯叫，已自動停止。請確認聲音從耳機播放、手機離耳機遠一點，並調低音量。');
+}
+
+function apply() {
+  save(); show();
+  if (!gain) return;
+  const t = ctx.currentTime;
+  gain.gain.setTargetAtTime(master(), t, .08);
+  earL.gain.setTargetAtTime(ear(cfg.l), t, .08);
+  earR.gain.setTargetAtTime(ear(cfg.r), t, .08);
+}
+const one = (k, d) => { cfg[k] = Math.min(MAX_LV, Math.max(0, cfg[k] + d)); apply(); };
+// 兩耳一起調：保持左右差距；已關閉的那一耳維持關閉
+function vol(d) {
+  const on = ['l', 'r'].filter(k => cfg[k]);
+  if (!on.length || on.some(k => cfg[k] + d > MAX_LV || cfg[k] + d < 1)) return;
+  on.forEach(k => { cfg[k] += d; });
+  apply();
+}
+// 只在單邊播放測試音，確認耳機左右聲道正常
+async function beep(pan) {
+  try {
+    beepCtx ??= new AudioContext();
+    await beepCtx.resume();
+    if (cfg.out && beepCtx.setSinkId) await beepCtx.setSinkId(cfg.out).catch(() => {});
+    const t = beepCtx.currentTime + .05, o = new OscillatorNode(beepCtx, {frequency: 800});
+    const g = new GainNode(beepCtx, {gain: 0}), m = new ChannelMergerNode(beepCtx, {numberOfInputs: 2});
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(TEST_VOL, t + .05);
+    g.gain.setValueAtTime(TEST_VOL, t + .6); g.gain.linearRampToValueAtTime(0, t + .7);
+    o.connect(g).connect(m, 0, pan); m.connect(beepCtx.destination);
+    o.start(t); o.stop(t + .75);
+  } catch { say('無法播放測試音。'); }
+}
+const again = () => { if (ctx) { stop('重新啟動中…'); start(); } };
+
+$('go').onclick = () => ctx ? stop() : start();
+$('up').onclick = () => vol(1);
+$('dn').onclick = () => vol(-1);
+$('lu').onclick = () => one('l', 1); $('ld').onclick = () => one('l', -1);
+$('ru').onclick = () => one('r', 1); $('rd').onclick = () => one('r', -1);
+$('lb').onclick = () => beep(0); $('rb').onclick = () => beep(1);
+$('ns').checked = cfg.ns; show();
+// 音色調整
+BANDS.forEach(([hz, name], i) => {
+  const d = document.createElement('div'); d.className = 'band';
+  d.innerHTML = `<label for="b${i}">${name}<br>${hz < 1000 ? hz : hz / 1000 + 'k'} Hz</label><input id="b${i}" type="range" min="${-EQ_MAX}" max="${EQ_MAX}" step="1"><output id="o${i}" for="b${i}"></output>`;
+  $('eq').append(d);
+  $('b' + i).oninput = e => { cfg.eq[i] = +e.target.value; tone(); };
+});
+Object.entries(PRESETS).forEach(([name, v]) => {
+  const b = document.createElement('button'); b.textContent = name;
+  b.onclick = () => { cfg.eq = [...v]; tone(); };
+  $('pre').append(b);
+});
+function tone() {
+  save();
+  cfg.eq.forEach((v, i) => {
+    $('b' + i).value = v; $('o' + i).textContent = v > 0 ? '+' + v : v;
+    eqs?.[i].gain.setTargetAtTime(v, ctx.currentTime, .05);
+  });
+  [...$('pre').children].forEach(b => { const on = PRESETS[b.textContent].join() === cfg.eq.join(); b.className = on ? 'on' : ''; b.ariaPressed = on; });
+}
+tone();
+// 離開：先關麥克風，再嘗試關閉分頁；瀏覽器不允許時顯示已離開畫面
+$('bye').onclick = () => {
+  stop(); beepCtx?.close().catch(() => {}); beepCtx = null;
+  $('end').hidden = false; $('back').focus();
+  window.close();
+};
+$('back').onclick = () => { $('end').hidden = true; say('尚未開始'); $('go').focus(); };
+$('ns').onchange = e => { cfg.ns = e.target.checked; save(); again(); };
+$('mic').onchange = e => { cfg.mic = e.target.value; save(); again(); };
+$('out').onchange = e => { cfg.out = e.target.value; save(); again(); };
+if (!(window.AudioContext && 'setSinkId' in AudioContext.prototype)) $('out').hidden = $('outl').hidden = true;
+
+// 耳機斷線時立刻停止，避免改由喇叭播放而嘯叫
+navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
+  if (!ctx) return;
+  const me = job, old = known, now = await devices();
+  if (me === job && old && now !== old) stop('耳機或麥克風有變動，已停止。請確認耳機已連線，再按開始。');
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && ctx) { wake(); ctx.resume().catch(() => {}); }
+});
+// 離線使用與安裝
+if (!LOCAL && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready)
+    .then(() => { $('off').textContent = '✓ 已存到手機，沒有網路也能開啟'; })
+    .catch(() => { $('off').textContent = '離線功能未啟用，開啟時需要網路'; });
+}
+let ask;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('inst').hidden = false; });
+addEventListener('appinstalled', () => { $('inst').hidden = true; });
+$('inst').onclick = async () => { const a = ask; ask = null; $('inst').hidden = true; await a?.prompt(); };
+if (LOCAL) say(LOCAL_MSG);
+else if (!window.isSecureContext) say('目前不是 HTTPS 網址，手機會擋下麥克風。');
+}
+</script>
+</body>
+</html>
