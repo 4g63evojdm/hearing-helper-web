@@ -10,8 +10,10 @@
 <title>聽得到</title>
 <script>try{const t=JSON.parse(localStorage.getItem('hearing-helper')||'{}').theme;if(t)document.documentElement.dataset.theme=t}catch{}</script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#10201d);--ink:light-dark(#10201d,#f3f7f5);--main:#0b6b57;--stop:#b3261e;--soft:light-dark(#e4f0ec,#1d3530);--line:light-dark(#0b6b57,#5fc9b0)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* 顏色不使用 light-dark()，Android 7 的舊版 Chrome 才能正常顯示 */
+:root{--bg:#fff;--ink:#10201d;--soft:#e4f0ec;--line:#0b6b57;--main:#0b6b57;--stop:#b3261e;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#10201d;--ink:#f3f7f5;--soft:#1d3530;--line:#5fc9b0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#10201d;--ink:#f3f7f5;--soft:#1d3530;--line:#5fc9b0;color-scheme:dark}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0 auto;max-width:560px;padding:16px 16px 40px;background:var(--bg);color:var(--ink);font:20px/1.5 system-ui,"Noto Sans TC",sans-serif}
 .i{width:1.25em;height:1.25em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -58,11 +60,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:17px}dd{ma
 small{font-size:16px;display:block;margin-top:20px}
 #end{position:fixed;inset:0;background:var(--bg);padding:30vh 24px 0;text-align:center}
 #end button{padding:0 32px;margin-top:20px}
-dialog{width:min(92vw,440px);border:0;border-radius:20px;padding:24px 20px;background:var(--bg);color:var(--ink)}
-dialog::backdrop{background:#000a}
+dialog{width:min(92vw,440px);border:5px solid #e08a00;border-radius:20px;padding:22px 18px;background:#fff;color:#10201d}
+dialog::backdrop{background:rgba(0,0,0,.8)}
 dialog h2{display:flex;gap:10px;align-items:center;font-size:25px;line-height:1.3;margin:0 0 12px}
 dialog button{width:100%;min-height:64px;font-weight:700;margin-top:10px}
-#no{background:var(--main);color:#fff;font-size:24px;min-height:76px}
+#no{background:#0b6b57;color:#fff;font-size:24px;min-height:76px}#yes{background:#f0a020;color:#10201d;font-size:22px}
 @media(prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
 </style>
 </head>
@@ -92,7 +94,7 @@ dialog button{width:100%;min-height:64px;font-weight:700;margin-top:10px}
 <header>
   <h1>聽得到</h1>
   <div class="side">
-    <span id="ver" aria-label="程式更新時間">202612271217</span>
+    <span id="ver" aria-label="程式更新時間">202612272326</span>
     <button id="th" role="switch" aria-label="深色主題"><svg class="i"><use href="#sun"/></svg><i></i><svg class="i"><use href="#moon"/></svg></button>
   </div>
 </header>
@@ -129,8 +131,9 @@ dialog button{width:100%;min-height:64px;font-weight:700;margin-top:10px}
   <summary><svg class="i"><use href="#gear"/></svg>設定<svg class="i v"><use href="#down"/></svg></summary>
   <label for="play_" style="margin-top:4px"><svg class="i"><use href="#spk"/></svg>播放</label>
   <select id="play_"><option value="head">耳機</option><option value="phone">手機</option></select>
+  <p id="ps" class="hint" role="status"></p>
   <label class="ck"><input id="ns" type="checkbox">降低背景噪音</label>
-  <dl><dt>實際收音</dt><dd id="dm">－</dd><dt>實際播放</dt><dd id="do">－</dd><dt>估計延遲</dt><dd id="dl">－</dd></dl>
+  <dl><dt>已選麥克風</dt><dd id="dm">－</dd><dt>已選播放</dt><dd id="do">－</dd><dt>估計延遲</dt><dd id="dl">－</dd></dl>
 </details>
 <button id="inst" class="wide on" hidden><svg class="i"><use href="#get"/></svg>安裝到手機主畫面</button>
 <p id="off" class="hint" role="status"></p>
@@ -140,7 +143,7 @@ dialog button{width:100%;min-height:64px;font-weight:700;margin-top:10px}
 <dialog id="ask" aria-labelledby="askt">
   <h2 id="askt"><svg class="i"><use href="#warn"/></svg>改用手機播放？</h2>
   <p>這是測試用功能。聲音會從手機喇叭播出，可能產生刺耳的嘯叫。</p>
-  <p>確認後音量會先降到最小。</p>
+  <p>確認後收音也會改用手機，音量會先降到最小。</p>
   <button id="no" autofocus>取消</button>
   <button id="yes">確定切換</button>
 </dialog>
@@ -162,6 +165,7 @@ const CLEAR = {
   head:  [{low: -4, hi: 4, gate: 6, thr: -30}, {low: -6, hi: 7, gate: 10, thr: -36}, {low: -9, hi: 10, gate: 14, thr: -42}],
   phone: [{low: -2, hi: 3, gate: 4, thr: -28}, {low: -4, hi: 6, gate: 8,  thr: -33}, {low: -6, hi: 9,  gate: 12, thr: -38}]
 };
+const NS_EXTRA = 10;    // 手機收音勾選降噪時，沒人說話時再壓低多少 (dB)
 const SPK_TRIM = 0.25;  // 用手機喇叭播放時再降低的比例，減少嘯叫
 const TEST_VOL = 0.08;  // 測試音音量 (0~1)
 const CEILING = 0.5;    // 輸出上限 (0~1)，防止突然巨響
@@ -191,9 +195,11 @@ for (const k of ['head', 'phone']) {
   s.eq = BANDS.map((_, i) => lim(s.eq?.[i], -EQ_MAX, EQ_MAX, 0));
 }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
-const cur = () => cfg[cfg.rec];
 
 let out = 'head';   // 播放：不存檔，每次開啟都是耳機
+// 播放選手機時，收音也用手機；其餘依使用者的選擇
+const rec = () => out === 'phone' ? 'phone' : cfg.rec;
+const cur = () => cfg[rec()];
 let spkVol = 1;     // 手機播放時的音量，不影響耳機的音量
 let ctx, stream, nodes, beepCtx, timer, lock, job = 0;
 let hits = 0, lastBin = -9, known = '';
@@ -202,7 +208,6 @@ let headNow = false; // 收聽中：實際是否由耳機收音
 // 直接開檔案 (content:// 或 file://) 時，瀏覽器一律擋麥克風
 const LOCAL = !/^https?:$/.test(location.protocol);
 const LOCAL_MSG = '這是直接開啟的檔案，瀏覽器會擋下麥克風，改權限也沒有用。請把檔案放到 HTTPS 網址後再開啟。';
-const SPK_MSG = '瀏覽器不能直接切換播放裝置。請先關閉藍牙或拔掉耳機，聲音才會從手機播放。';
 const say = t => { $('msg').textContent = t; };
 
 // ---------- 裝置名稱 ----------
@@ -221,14 +226,16 @@ const sig = all => all.map(d => d.kind + d.deviceId).sort().join();
 
 // ---------- 畫面 ----------
 function show() {
-  const h = ctx && stream ? headNow : cfg.rec === 'head', b = cfg.bal, n = Math.abs(b), s = cur();
-  $('rec').value = cfg.rec; $('play_').value = out;
+  const h = ctx && stream ? headNow : rec() === 'head', b = cfg.bal, n = Math.abs(b), s = cur();
+  $('rec').value = rec(); $('play_').value = out;
   $('vt').textContent = '音量 ' + (out === 'phone' ? spkVol : s.vol);
   [...$('clear').children].forEach((x, i) => { x.className = i === s.clear ? 'on' : ''; x.ariaPressed = i === s.clear; });
   $('ns').checked = s.ns;
   $('b').value = b;
-  $('bt').textContent = '左右平衡：' + (h ? '兩耳相同' : !b ? '一樣大聲' : n === BAL_MAX ? '只有' + (b < 0 ? '左耳' : '右耳') : '偏' + (b < 0 ? '左 ' : '右 ') + n);
-  $('bal').disabled = h; $('why').hidden = !h;
+  $('bt').textContent = '左右平衡：' + (h || out === 'phone' ? '兩耳相同' : !b ? '一樣大聲' : n === BAL_MAX ? '只有' + (b < 0 ? '左耳' : '右耳') : '偏' + (b < 0 ? '左 ' : '右 ') + n);
+  $('bal').disabled = h || out === 'phone'; $('why').hidden = !h && out === 'head';
+  $('why').textContent = out === 'phone' ? '從手機喇叭播放時，不能分開調左右。' : '用耳機收音時，兩耳會收到同一份聲音，不能分開調。要調左右，請把收音改成「手機」。';
+  $('ps').textContent = out === 'phone' ? '目前從手機喇叭播放，收音也改用手機。如果聲音仍從耳機出來，請關閉藍牙。' : '目前從耳機播放。';
   s.eq.forEach((v, i) => { $('b' + i).value = v; $('o' + i).textContent = v > 0 ? '+' + v : v; });
   [...$('pre').children].forEach(x => { const on = PRESETS[x.textContent].join() === s.eq.join(); x.className = on ? 'on' : ''; x.ariaPressed = on; });
 }
@@ -266,7 +273,7 @@ const GATE = `registerProcessor('gate', class extends AudioWorkletProcessor {
 const master = () => 10 ** (((out === 'phone' ? spkVol : cur().vol) - 1) * STEP_DB / 20);
 // side：-1 左耳、1 右耳。平衡在壓縮之後才套用，左右差距不會被壓縮吃掉
 const ear = side => {
-  const cut = headNow ? 0 : -cfg.bal * side;
+  const cut = headNow || out === 'phone' ? 0 : -cfg.bal * side;
   return (out === 'phone' ? SPK_TRIM : 1) * (cut <= 0 ? 1 : cut >= BAL_MAX ? 0 : 10 ** (-cut * STEP_DB / 20));
 };
 // 所有可即時調整的數值都從這裡套用
@@ -277,7 +284,7 @@ function apply(first) {
   const set = (p, v) => first ? p.value = v : p.setTargetAtTime(v, t, .06);
   cur().eq.forEach((v, i) => set(nodes.eqs[i].gain, v));
   set(nodes.low.gain, c.low); set(nodes.hi.gain, c.hi);
-  if (nodes.gate) set(nodes.gate.parameters.get('cut'), c.gate);
+  if (nodes.gate) set(nodes.gate.parameters.get('cut'), c.gate + (!headNow && cur().ns ? NS_EXTRA : 0));
   set(nodes.comp.threshold, c.thr);
   set(nodes.L.gain, ear(-1)); set(nodes.R.gain, ear(1));
   nodes.gain.gain.setTargetAtTime(master(), t + (first ? .1 : 0), first ? .25 : .08);
@@ -297,12 +304,11 @@ function stop(text = '已停止') {
   say(text);
 }
 
-// 切換播放裝置；瀏覽器不提供清單時由手機決定。回傳實際播放裝置的名稱與提示
+// 瀏覽器有提供播放裝置清單時直接指定；沒有提供時 (Android)，由收音的模式決定從哪裡播放
 async function route(ac) {
   const list = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId !== 'default');
   const d = list.find(d => out === 'head' ? isHead(d.label) : isSpk(d.label));
-  if (d && ac.setSinkId) try { await ac.setSinkId(d.deviceId); return [nice(d.label, '喇叭'), '']; } catch {}
-  return ['由手機決定', out === 'phone' ? SPK_MSG : ''];
+  if (d && ac.setSinkId) try { await ac.setSinkId(d.deviceId); } catch {}
 }
 
 async function start() {
@@ -316,7 +322,10 @@ async function start() {
   const ac = new (window.AudioContext || window.webkitAudioContext)({latencyHint: 'interactive'});
   ctx = ac;
   ac.resume().catch(() => {});
-  const audio = {echoCancellation: false, autoGainControl: false, noiseSuppression: cur().ns, channelCount: 1};
+  // Android Chrome：回音消除、降噪、自動增益全關 = 媒體模式，聲音以雙聲道送到藍牙耳機；
+  // 任一項開啟 = 通話模式，聲音跟著所選的麥克風 (Speakerphone = 手機喇叭)
+  const want = rec(), call = out === 'phone';
+  const audio = {echoCancellation: call, autoGainControl: false, noiseSuppression: want === 'head' && cur().ns, channelCount: 1};
   const open = id => navigator.mediaDevices.getUserMedia({audio: id ? {...audio, deviceId: {exact: id}} : audio});
   const mics = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default');
   const end = s => s?.getTracks().forEach(t => t.stop());
@@ -326,19 +335,17 @@ async function start() {
     let list = await mics();
     if (!list.some(d => d.label)) { s = await open(); list = await mics(); }
     const now = () => isHead(s?.getAudioTracks()[0].label || '');
-    const want = cfg.rec === 'head' && list.find(d => isHead(d.label));
-    if (want) { end(s); s = null; s = await open(want.deviceId); }
-    else {
-      s ??= await open();
-      const phone = cfg.rec === 'phone' && now() && list.find(d => isSpk(d.label));
-      if (phone) { end(s); s = null; s = await open(phone.deviceId); }
-      if (cfg.rec === 'head' && !now()) note = '。找不到耳機麥克風，已改用手機收音';
-    }
+    // 一定要明確指定：Chrome 的「預設」麥克風在連著耳機時會選到耳機
+    const pick = want === 'head' ? list.find(d => isHead(d.label)) : list.find(d => isSpk(d.label)) || list.find(d => d.label && !isHead(d.label));
+    if (pick) { end(s); s = null; s = await open(pick.deviceId); } else s ??= await open();
+    if (want === 'head' && !now()) note = '。找不到耳機麥克風，已改用手機收音';
+    if (want === 'phone' && now()) note = '。無法切換到手機麥克風，目前用耳機收音';
     if (me !== job) return end(s);
     stream = s;
     headNow = now();
-    const [name, tip] = await route(ac);
-    if (tip) note += '。' + tip;
+    // 讓播放端依新的模式重新開啟，否則可能沿用切換前的裝置
+    if (want === 'phone' && /Android/i.test(navigator.userAgent)) { await ac.suspend().catch(() => {}); ac.resume().catch(() => {}); }
+    await route(ac);
     let gate = null;
     try {
       const u = URL.createObjectURL(new Blob([GATE], {type: 'text/javascript'}));
@@ -370,8 +377,11 @@ async function start() {
     timer = setInterval(tick, 100);
     say('收聽中' + note);
     $('dm').textContent = nice(s.getAudioTracks()[0].label, '麥克風');
-    $('do').textContent = name;
+    $('do').textContent = out === 'phone' ? '手機喇叭' : $('play_').options[0].text.split('：')[1] || '耳機';
     known = sig(await scan());
+    if (me !== job) return;
+    show();
+    if (out === 'head') $('do').textContent = $('play_').options[0].text.split('：')[1] || '耳機';
     wake();
   } catch (e) {
     if (me !== job) return;
@@ -436,7 +446,10 @@ const bal = b => { cfg.bal = lim(b, -BAL_MAX, BAL_MAX); apply(); };
 $('b').oninput = e => bal(+e.target.value);
 $('bl').onclick = () => bal(cfg.bal - 1); $('bc').onclick = () => bal(0); $('br').onclick = () => bal(cfg.bal + 1);
 $('lb').onclick = () => beep(0); $('rb').onclick = () => beep(1);
-$('rec').onchange = e => { cfg.rec = e.target.value; save(); show(); again(); };
+$('rec').onchange = e => {
+  if (out === 'phone' && e.target.value === 'head') out = 'head'; // 耳機收音不能搭配手機播放
+  cfg.rec = e.target.value; save(); show(); again();
+};
 $('ns').onchange = e => { cur().ns = e.target.checked; save(); again(); };
 $('th').onclick = () => { cfg.theme = dark() ? 'light' : 'dark'; save(); theme(); };
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change', theme);
@@ -451,10 +464,7 @@ $('ask').onclick = e => { if (e.target === $('ask')) $('ask').close(); };
 $('yes').onclick = async () => {
   $('ask').close();
   out = 'phone'; spkVol = 1; show();
-  if (ctx) return again();
-  let ok = false;
-  try { ok = 'setSinkId' in AudioContext.prototype && (await scan()).some(d => d.kind === 'audiooutput' && isSpk(d.label)); } catch {}
-  say(ok ? '已改用手機播放，音量已降到最小' : SPK_MSG);
+  if (ctx) again(); else say('已改用手機播放，音量已降到最小');
 };
 
 // 音色調整
