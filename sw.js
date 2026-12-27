@@ -1,5 +1,5 @@
 // 離線快取：先用手機裡的版本開啟，有網路時在背景更新，下次開啟生效
-const CACHE = 'hearing-helper-v2';
+const CACHE = 'hearing-helper-202612271217';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, {cache: 'reload'})))).then(() => self.skipWaiting())));
