@@ -23,16 +23,20 @@ button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visi
 #lv{height:100%;width:0;background:var(--main)}
 .vol{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:10px;align-items:center;margin:18px 0;text-align:center}
 .vol button{font-size:30px;font-weight:700;min-height:84px}
-#vt{font-size:20px;font-weight:700}
-.ears{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 18px;text-align:center}
-.ears section{display:grid;gap:8px}.ears h2{font-size:24px;margin:0}
-.ears button{font-size:34px;font-weight:700;min-height:72px}.ears .t{font-size:18px;min-height:56px}
-#lt,#rt{font-size:30px;font-weight:700}
+#vt{font-size:24px;font-weight:700}
+.mode,.tt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mode button{min-height:84px;font-weight:700;line-height:1.35}.mode button.on{background:var(--main);color:#fff}
+.mode{margin-top:16px}
 label{display:block;margin:14px 0 4px}
 select{width:100%;padding:0 12px}
 input[type=range]{width:100%;height:44px;accent-color:var(--main)}
 .ck{display:flex;gap:12px;align-items:center;min-height:52px}
 .ck input{width:28px;height:28px;accent-color:var(--main)}
+fieldset{border:0;margin:0;padding:0;min-width:0}fieldset:disabled{opacity:.35}
+#bt{text-align:center;margin:18px 0 0;font-weight:700}
+.lr{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 10px}
+.lr button,.tt button{font-size:18px;font-weight:700}
+#why{font-size:17px;margin:8px 0 0}#why[hidden]{display:none}
 .pre{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .pre button.on{background:var(--main);color:#fff}
 .band{display:grid;grid-template-columns:5.2em 1fr 2.4em;gap:8px;align-items:center;font-size:18px}
@@ -52,24 +56,30 @@ small{font-size:16px;display:block;margin-top:20px}
 <button id="go">開始收聽</button>
 <div id="msg" role="status">尚未開始</div>
 <div id="bar" aria-hidden="true"><div id="lv"></div></div>
+<div class="mode">
+  <button id="mh">耳機收音<br>手機放口袋</button><button id="mp">手機收音<br>手機放桌上</button>
+</div>
 <div class="vol">
-  <button id="dn" aria-label="小聲一點">小聲</button><div id="vt">兩耳一起</div><button id="up" aria-label="大聲一點">大聲</button>
+  <button id="dn" aria-label="小聲一點">小聲</button><div id="vt" aria-live="polite"></div><button id="up" aria-label="大聲一點">大聲</button>
 </div>
-<div class="ears">
-  <section><h2>左耳</h2><button id="lu" aria-label="左耳大聲一點">＋</button><div id="lt" aria-live="polite"></div><button id="ld" aria-label="左耳小聲一點">－</button><button id="lb" class="t">測試左耳</button></section>
-  <section><h2>右耳</h2><button id="ru" aria-label="右耳大聲一點">＋</button><div id="rt" aria-live="polite"></div><button id="rd" aria-label="右耳小聲一點">－</button><button id="rb" class="t">測試右耳</button></section>
-</div>
+<fieldset id="bal">
+  <label for="b" id="bt" aria-live="polite"></label>
+  <input id="b" type="range" min="-9" max="9" step="1">
+  <div class="lr"><button id="bl">◀ 偏左</button><button id="bc">置中</button><button id="br">偏右 ▶</button></div>
+  <div class="tt"><button id="lb">測試左耳</button><button id="rb">測試右耳</button></div>
+</fieldset>
+<p id="why">耳機收音時，兩耳會收到同一份聲音，不能分開調。要調左右，請改用「手機收音」。</p>
 <details id="eqbox">
-  <summary>調整音色（高低音）</summary>
+  <summary>調整音色</summary>
   <div class="pre" id="pre"></div>
   <div id="eq"></div>
 </details>
 <details>
-  <summary>設定（家人調整用）</summary>
-  <label for="mic">收音麥克風</label>
-  <select id="mic"><option value="auto">自動（由手機決定）</option></select>
+  <summary>設定</summary>
+  <label for="mic">指定麥克風</label>
+  <select id="mic"><option value="auto">依上面的收音方式</option></select>
   <label for="out" id="outl">播放裝置</label>
-  <select id="out"><option value="">自動（由手機決定）</option></select>
+  <select id="out"><option value="">自動</option></select>
   <label class="ck"><input id="ns" type="checkbox">降低背景噪音</label>
   <dl><dt>實際收音</dt><dd id="dm">－</dd><dt>估計延遲</dt><dd id="dl">－</dd></dl>
 </details>
@@ -82,7 +92,8 @@ small{font-size:16px;display:block;margin-top:20px}
 {
 const $ = i => document.getElementById(i);
 // ===== 設定區 =====
-const MAX_LV = 9;       // 最大音量格數 (0 = 該耳關閉，1 = 不放大)
+const MAX_LV = 9;       // 最大音量格數
+const BAL_MAX = 9;      // 左右平衡格數；拉到底 = 另一耳關閉
 const STEP_DB = 3;      // 每一格的變化量 (dB)
 const EQ_MAX = 12;      // 每個頻段最多增減 (dB)
 const BANDS = [[250, '低音'], [500, '中低音'], [1000, '中音'], [2000, '人聲'], [4000, '子音'], [8000, '高音']]; // [頻率 Hz, 名稱]
@@ -92,9 +103,17 @@ const CEILING = 0.5;    // 輸出上限 (0~1)，防止突然巨響
 const HOWL_CHECK = 1;   // 嘯叫偵測：1 開 / 0 關
 // ==================
 const KEY = 'hearing-helper';
-let cfg = {l: 3, r: 3, eq: [...PRESETS['人聲清楚']], ns: false, mic: 'auto', out: ''};
+let cfg = {vol: 0, bal: 0, head: true, eq: [...PRESETS['人聲清楚']], ns: false, mic: 'auto', out: ''};
 try { cfg = {...cfg, ...JSON.parse(localStorage.getItem(KEY) || '{}')}; } catch {}
 if (!Array.isArray(cfg.eq) || cfg.eq.length !== BANDS.length || cfg.eq.some(v => !(Math.abs(v) <= EQ_MAX))) cfg.eq = [...PRESETS['人聲清楚']];
+// 舊版的左右音量轉成音量＋平衡
+if (!cfg.vol) {
+  const l = cfg.l ?? 3, q = cfg.r ?? 3;
+  cfg.vol = Math.max(l, q, 1);
+  cfg.bal = l === q ? 0 : !l ? BAL_MAX : !q ? -BAL_MAX : q - l;
+  cfg.mic = 'auto';
+  delete cfg.l; delete cfg.r;
+}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch {} };
 
 let ctx, stream, gain, earL, earR, beepCtx, eqs, ana, timer, lock, job = 0;
@@ -103,11 +122,22 @@ let hits = 0, lastBin = -9, known = '';
 const LOCAL = !/^https?:$/.test(location.protocol);
 const LOCAL_MSG = '這是直接開啟的檔案，瀏覽器會擋下麥克風，改權限也沒有用。請把檔案放到 HTTPS 網址後再開啟。';
 const say = t => { $('msg').textContent = t; };
-const show = () => { $('lt').textContent = cfg.l || '關'; $('rt').textContent = cfg.r || '關'; };
-// 共用放大量取較大聲的那一耳，較小聲的那一耳在壓縮之後才衰減，左右差距才不會被壓縮吃掉
-const amp = lv => lv ? 10 ** ((lv - 1) * STEP_DB / 20) : 0;
-const master = () => amp(Math.max(cfg.l, cfg.r));
-const ear = lv => master() ? amp(lv) / master() : 0;
+// 耳機的麥克風名稱；Headset earpiece 是手機聽筒，不算耳機
+const isHead = t => /bluetooth|headset|wired|usb|buds|airpods|藍牙|耳機/i.test(t) && !/earpiece|聽筒/i.test(t);
+let headNow = false; // 收聽中：實際是否由耳機收音
+function show() {
+  const h = ctx && stream ? headNow : cfg.mic === 'auto' ? cfg.head : isHead($('mic').selectedOptions[0]?.text || '');
+  const b = cfg.bal, n = Math.abs(b);
+  $('vt').textContent = '音量 ' + cfg.vol;
+  $('mh').className = cfg.head ? 'on' : ''; $('mp').className = cfg.head ? '' : 'on';
+  $('mh').ariaPressed = cfg.head; $('mp').ariaPressed = !cfg.head;
+  $('b').value = b;
+  $('bt').textContent = '左右平衡：' + (h ? '兩耳相同' : !b ? '一樣大聲' : n === BAL_MAX ? '只有' + (b < 0 ? '左耳' : '右耳') : '偏' + (b < 0 ? '左 ' : '右 ') + n);
+  $('bal').disabled = h; $('why').hidden = !h;
+}
+const master = () => 10 ** ((cfg.vol - 1) * STEP_DB / 20);
+// side：-1 左耳、1 右耳。平衡在壓縮之後才套用，左右差距不會被壓縮吃掉
+const ear = side => { const cut = headNow ? 0 : -cfg.bal * side; return cut <= 0 ? 1 : cut >= BAL_MAX ? 0 : 10 ** (-cut * STEP_DB / 20); };
 
 function stop(text = '已停止') {
   job++;
@@ -119,11 +149,12 @@ function stop(text = '已停止') {
   $('lv').style.width = 0;
   $('go').className = ''; $('go').textContent = '開始收聽';
   $('dm').textContent = $('dl').textContent = '－';
+  headNow = false; show();
   say(text);
 }
 
 function fill(sel, list, val, first, word) {
-  sel.replaceChildren(new Option('自動（由手機決定）', first));
+  sel.replaceChildren(new Option(sel.id === 'mic' ? '依上面的收音方式' : '自動', first));
   list.filter(d => d.deviceId && d.deviceId !== 'default')
       .forEach((d, i) => sel.add(new Option(d.label || word + (i + 1), d.deviceId)));
   sel.value = val;
@@ -154,16 +185,33 @@ async function start() {
   try {
     let s;
     try {
-      s = await navigator.mediaDevices.getUserMedia({audio: cfg.mic === 'auto' ? audio : {...audio, deviceId: {exact: cfg.mic}}});
+      const open = id => navigator.mediaDevices.getUserMedia({audio: id ? {...audio, deviceId: {exact: id}} : audio});
+      const pick = async () => (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'default');
+      if (cfg.mic !== 'auto') s = await open(cfg.mic);
+      else {
+        // 取得權限前看不到麥克風名稱，所以先開一次再挑選
+        let list = await pick();
+        if (!list.some(d => d.label)) { s = await open(); list = await pick(); }
+        const isNow = () => isHead(s?.getAudioTracks()[0].label || '');
+        const want = cfg.head ? list.find(d => isHead(d.label)) : null;
+        if (want) { s?.getTracks().forEach(t => t.stop()); s = await open(want.deviceId); }
+        else {
+          s ??= await open();
+          if (cfg.head && !isNow()) note = '。找不到耳機麥克風，已改用手機收音';
+          const phone = !cfg.head && isNow() && list.find(d => /speaker|擴音/i.test(d.label));
+          if (phone) { s.getTracks().forEach(t => t.stop()); s = await open(phone.deviceId); }
+        }
+      }
     } catch (e) {
       if (e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError' || cfg.mic === 'auto') throw e;
       s = await navigator.mediaDevices.getUserMedia({audio});
-      note = '（找不到指定的麥克風，已改用自動）';
+      note = '。找不到指定的麥克風，已改用自動';
     }
     if (me !== job) { s.getTracks().forEach(t => t.stop()); return; }
     stream = s;
+    headNow = isHead(s.getAudioTracks()[0].label);
     if (cfg.out && ac.setSinkId) {
-      try { await ac.setSinkId(cfg.out); } catch { note += '（無法切換播放裝置，已改用自動）'; }
+      try { await ac.setSinkId(cfg.out); } catch { note += '。無法切換播放裝置，已改用自動'; }
       if (me !== job) return;
     }
     // 麥克風 → 去低頻 → 六段音色 → 放大 → 壓縮 → 硬上限 → 左右耳各自音量 → 耳機
@@ -176,7 +224,7 @@ async function start() {
     ana = new AnalyserNode(ac, {fftSize: 2048, smoothingTimeConstant: .3});
     ac.createMediaStreamSource(s).connect(low);
     eqs.reduce((a, n) => a.connect(n), low).connect(gain).connect(comp).connect(cap).connect(ana);
-    earL = new GainNode(ac, {gain: ear(cfg.l)}); earR = new GainNode(ac, {gain: ear(cfg.r)});
+    earL = new GainNode(ac, {gain: ear(-1)}); earR = new GainNode(ac, {gain: ear(1)});
     const both = new ChannelMergerNode(ac, {numberOfInputs: 2});
     ana.connect(earL).connect(both, 0, 0); ana.connect(earR).connect(both, 0, 1);
     both.connect(ac.destination);
@@ -191,6 +239,7 @@ async function start() {
     say('收聽中' + note);
     $('dm').textContent = s.getAudioTracks()[0].label || '未提供名稱';
     known = await devices();
+    show();
     wake();
   } catch (e) {
     if (me !== job) return;
@@ -215,7 +264,7 @@ function tick() {
   const rms = Math.sqrt(t.reduce((a, x) => a + x * x, 0) / t.length);
   $('lv').style.width = Math.min(100, Math.max(0, (20 * Math.log10(rms + 1e-6) + 60) * 1.8)) + '%';
   const ms = ((ctx.baseLatency || 0) + (ctx.outputLatency || 0)) * 1000;
-  $('dl').textContent = ms ? '約 ' + Math.round(ms) + ' 毫秒（不含收音端，實際會更長）' : '瀏覽器未提供';
+  $('dl').textContent = ms ? '約 ' + Math.round(ms) + ' 毫秒，不含藍牙' : '瀏覽器未提供';
   if (!HOWL_CHECK) return;
   // 同一個高頻單音持續約 1 秒又很大聲，視為嘯叫
   const hz = ctx.sampleRate / ana.fftSize, a = Math.round(600 / hz), b = Math.min(f.length, Math.round(8000 / hz));
@@ -231,17 +280,12 @@ function apply() {
   if (!gain) return;
   const t = ctx.currentTime;
   gain.gain.setTargetAtTime(master(), t, .08);
-  earL.gain.setTargetAtTime(ear(cfg.l), t, .08);
-  earR.gain.setTargetAtTime(ear(cfg.r), t, .08);
+  earL.gain.setTargetAtTime(ear(-1), t, .08);
+  earR.gain.setTargetAtTime(ear(1), t, .08);
 }
-const one = (k, d) => { cfg[k] = Math.min(MAX_LV, Math.max(0, cfg[k] + d)); apply(); };
-// 兩耳一起調：保持左右差距；已關閉的那一耳維持關閉
-function vol(d) {
-  const on = ['l', 'r'].filter(k => cfg[k]);
-  if (!on.length || on.some(k => cfg[k] + d > MAX_LV || cfg[k] + d < 1)) return;
-  on.forEach(k => { cfg[k] += d; });
-  apply();
-}
+const vol = d => { cfg.vol = Math.min(MAX_LV, Math.max(1, cfg.vol + d)); apply(); };
+const bal = b => { cfg.bal = Math.min(BAL_MAX, Math.max(-BAL_MAX, b)); apply(); };
+const mode = h => { cfg.head = h; cfg.mic = 'auto'; $('mic').value = 'auto'; save(); show(); again(); };
 // 只在單邊播放測試音，確認耳機左右聲道正常
 async function beep(pan) {
   try {
@@ -261,8 +305,9 @@ const again = () => { if (ctx) { stop('重新啟動中…'); start(); } };
 $('go').onclick = () => ctx ? stop() : start();
 $('up').onclick = () => vol(1);
 $('dn').onclick = () => vol(-1);
-$('lu').onclick = () => one('l', 1); $('ld').onclick = () => one('l', -1);
-$('ru').onclick = () => one('r', 1); $('rd').onclick = () => one('r', -1);
+$('mh').onclick = () => mode(true); $('mp').onclick = () => mode(false);
+$('b').oninput = e => bal(+e.target.value);
+$('bl').onclick = () => bal(cfg.bal - 1); $('bc').onclick = () => bal(0); $('br').onclick = () => bal(cfg.bal + 1);
 $('lb').onclick = () => beep(0); $('rb').onclick = () => beep(1);
 $('ns').checked = cfg.ns; show();
 // 音色調整
@@ -294,7 +339,7 @@ $('bye').onclick = () => {
 };
 $('back').onclick = () => { $('end').hidden = true; say('尚未開始'); $('go').focus(); };
 $('ns').onchange = e => { cfg.ns = e.target.checked; save(); again(); };
-$('mic').onchange = e => { cfg.mic = e.target.value; save(); again(); };
+$('mic').onchange = e => { cfg.mic = e.target.value; save(); show(); again(); };
 $('out').onchange = e => { cfg.out = e.target.value; save(); again(); };
 if (!(window.AudioContext && 'setSinkId' in AudioContext.prototype)) $('out').hidden = $('outl').hidden = true;
 
